@@ -1,0 +1,171 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../core/app_state.dart';
+import '../core/format.dart';
+import '../ui/widgets.dart';
+import 'auth.dart';
+
+class SettingsScreen extends StatelessWidget {
+  const SettingsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.app;
+    final me = app.me ?? {};
+    return Scaffold(
+      appBar: AppBar(title: Text(context.tr('nav_settings'))),
+      body: ListView(children: [
+        SectionTitle(context.tr('account')),
+        ListTile(
+          leading: const Icon(Icons.person_outline),
+          title: Text((me['full_name'] as String?)?.isNotEmpty == true ? me['full_name'] : (me['email'] ?? '')),
+          subtitle: Text(me['email'] ?? '', textDirection: TextDirection.ltr),
+        ),
+        if (me['email_verified'] == false)
+          ListTile(
+            leading: const Icon(Icons.mark_email_unread_outlined),
+            title: Text(context.tr('unverified')),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const VerifyEmailScreen())),
+          ),
+        ListTile(
+          leading: const Icon(Icons.language),
+          title: Text(context.tr('app_language')),
+          trailing: SegmentedButton<String>(
+            segments: [
+              ButtonSegment(value: 'ar', label: Text(context.tr('arabic'))),
+              ButtonSegment(value: 'en', label: Text(context.tr('english'))),
+            ],
+            selected: {app.lang},
+            onSelectionChanged: (s) => app.setLang(s.first),
+          ),
+        ),
+        ListTile(
+          leading: const Icon(Icons.dns_outlined),
+          title: Text(context.tr('server_url')),
+          subtitle: Text(app.server, textDirection: TextDirection.ltr),
+          onTap: () => showServerDialog(context),
+        ),
+        ListTile(
+          leading: const Icon(Icons.toll),
+          title: Text(context.tr('credits')),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const UsageScreen())),
+        ),
+        ListTile(
+          leading: const Icon(Icons.hub_outlined),
+          title: Text(context.tr('providers')),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ProvidersScreen())),
+        ),
+        ListTile(
+          leading: const Icon(Icons.devices),
+          title: Text(context.tr('sessions')),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SessionsScreen())),
+        ),
+        const Divider(),
+        ListTile(
+          leading: const Icon(Icons.logout),
+          title: Text(context.tr('logout')),
+          onTap: () => app.signOut(),
+        ),
+        ListTile(
+          leading: Icon(Icons.phonelink_erase, color: Theme.of(context).colorScheme.error),
+          title: Text(context.tr('logout_all')),
+          onTap: () => app.signOut(everywhere: true),
+        ),
+      ]),
+    );
+  }
+}
+
+class SessionsScreen extends StatelessWidget {
+  const SessionsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final api = context.app.api;
+    return Scaffold(
+      appBar: AppBar(title: Text(context.tr('sessions'))),
+      body: AsyncView<List>(
+        load: () async => await api.get('/auth/sessions') as List,
+        builder: (context, items, reload) => ListView(children: [
+          for (final s in items)
+            ListTile(
+              leading: Icon(s['current'] == true ? Icons.smartphone : Icons.devices_other),
+              title: Text((s['user_agent'] as String?)?.isNotEmpty == true ? s['user_agent'] : '-',
+                  maxLines: 1, overflow: TextOverflow.ellipsis),
+              subtitle: Text('${s['current'] == true ? '${context.tr('this_device')} · ' : ''}${s['ip']} · '
+                  '${'${s['last_used_at']}'.split('.').first.replaceFirst('T', ' ')}'),
+              trailing: s['current'] == true
+                  ? null
+                  : IconButton(
+                      tooltip: context.tr('sign_out_device'),
+                      icon: const Icon(Icons.close),
+                      onPressed: () async {
+                        try {
+                          await api.delete('/auth/sessions/${s['id']}');
+                          await reload();
+                        } catch (e) {
+                          if (context.mounted) toast(context, errorText(context, e));
+                        }
+                      },
+                    ),
+            ),
+        ]),
+      ),
+    );
+  }
+}
+
+class UsageScreen extends StatelessWidget {
+  const UsageScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final api = context.app.api;
+    return Scaffold(
+      appBar: AppBar(title: Text(context.tr('credits'))),
+      body: AsyncView<Map>(
+        load: () async => await api.get('/billing/usage') as Map,
+        builder: (context, u, reload) => ListView(children: [
+          ListTile(title: Text(context.tr('credits')), trailing: Text('${u['credit_balance']}')),
+          ListTile(title: Text(context.tr('used_30d')), trailing: Text('${u['credits_used']}')),
+          ListTile(title: Text(context.tr('cost')), trailing: Text('\$${u['estimated_cost_usd']}')),
+          ListTile(title: Text(context.tr('minutes')), trailing: Text(duration(u['render_seconds'] as num))),
+          ListTile(title: Text(context.tr('storage')), trailing: Text(bytes(u['storage_bytes'] as num))),
+          ListTile(title: Text(context.tr('completed')), trailing: Text('${u['jobs_succeeded']}')),
+          ListTile(title: Text(context.tr('failed')), trailing: Text('${u['jobs_failed']}')),
+        ]),
+      ),
+    );
+  }
+}
+
+class ProvidersScreen extends StatelessWidget {
+  const ProvidersScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final api = context.app.api;
+    return Scaffold(
+      appBar: AppBar(title: Text(context.tr('providers'))),
+      body: AsyncView<Map>(
+        load: () async => await api.get('/providers') as Map,
+        builder: (context, d, reload) => ListView(children: [
+          for (final p in d['providers'] as List)
+            ListTile(
+              leading: Icon(p['configured'] == true ? Icons.check_circle : Icons.radio_button_unchecked,
+                  color: p['configured'] == true ? Colors.green : null),
+              title: Text(p['name'] ?? p['id']),
+              subtitle: Text([
+                context.tr(p['configured'] == true ? 'connected' : 'not_connected'),
+                if (p['missing'] is List && (p['missing'] as List).isNotEmpty) (p['missing'] as List).join(', '),
+              ].join(' · ')),
+            ),
+        ]),
+      ),
+    );
+  }
+}

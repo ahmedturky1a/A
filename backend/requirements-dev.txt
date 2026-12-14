@@ -1,0 +1,4 @@
+-r requirements.txt
+pytest==9.2.0
+moto[s3]==5.2.7
+requests==2.34.2

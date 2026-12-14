@@ -1,0 +1,10 @@
+{
+  "name": "ccs-hyperframes-renderer",
+  "private": true,
+  "version": "1.0.0",
+  "description": "HyperFrames (HTML to video) runtime used by Claude Creative Studio. Compositions are generated per render by the backend.",
+  "dependencies": {
+    "gsap": "3.15.1",
+    "hyperframes": "0.10.43"
+  }
+}
