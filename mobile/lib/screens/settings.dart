@@ -4,6 +4,7 @@ import '../core/app_state.dart';
 import '../core/format.dart';
 import '../ui/widgets.dart';
 import 'auth.dart';
+import 'server_help.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -16,12 +17,22 @@ class SettingsScreen extends StatelessWidget {
       appBar: AppBar(title: Text(context.tr('nav_settings'))),
       body: ListView(children: [
         SectionTitle(context.tr('account')),
-        ListTile(
-          leading: const Icon(Icons.person_outline),
-          title: Text((me['full_name'] as String?)?.isNotEmpty == true ? me['full_name'] : (me['email'] ?? '')),
-          subtitle: Text(me['email'] ?? '', textDirection: TextDirection.ltr),
-        ),
-        if (me['email_verified'] == false)
+        if (app.isGuest)
+          ListTile(
+            key: const Key('guest_account'),
+            leading: const Icon(Icons.person_add_alt_1_outlined),
+            title: Text(context.tr('guest_account')),
+            subtitle: Text(context.tr('guest_account_hint')),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SaveAccountScreen())),
+          )
+        else
+          ListTile(
+            leading: const Icon(Icons.person_outline),
+            title: Text((me['full_name'] as String?)?.isNotEmpty == true ? me['full_name'] : (me['email'] ?? '')),
+            subtitle: Text(me['email'] ?? '', textDirection: TextDirection.ltr),
+          ),
+        if (me['email_verified'] == false && !app.isGuest)
           ListTile(
             leading: const Icon(Icons.mark_email_unread_outlined),
             title: Text(context.tr('unverified')),
@@ -44,7 +55,7 @@ class SettingsScreen extends StatelessWidget {
           leading: const Icon(Icons.dns_outlined),
           title: Text(context.tr('server_url')),
           subtitle: Text(app.server, textDirection: TextDirection.ltr),
-          onTap: () => showServerDialog(context),
+          onTap: () => openServerHelp(context),
         ),
         ListTile(
           leading: const Icon(Icons.toll),
@@ -68,16 +79,38 @@ class SettingsScreen extends StatelessWidget {
         ListTile(
           leading: const Icon(Icons.logout),
           title: Text(context.tr('logout')),
-          onTap: () => app.signOut(),
+          onTap: () async {
+            if (app.isGuest && !await _confirmGuestSignOut(context)) return;
+            await app.signOut();
+          },
         ),
         ListTile(
           leading: Icon(Icons.phonelink_erase, color: Theme.of(context).colorScheme.error),
           title: Text(context.tr('logout_all')),
-          onTap: () => app.signOut(everywhere: true),
+          onTap: () async {
+            if (app.isGuest && !await _confirmGuestSignOut(context)) return;
+            await app.signOut(everywhere: true);
+          },
         ),
       ]),
     );
   }
+}
+
+/// A guest account can't be opened again after signing out, so say so first.
+Future<bool> _confirmGuestSignOut(BuildContext context) async {
+  final r = await showDialog<bool>(
+    context: context,
+    builder: (d) => AlertDialog(
+      title: Text(context.tr('guest_signout_title')),
+      content: Text(context.tr('guest_signout_body')),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(d, false), child: Text(context.tr('cancel'))),
+        TextButton(onPressed: () => Navigator.pop(d, true), child: Text(context.tr('logout'))),
+      ],
+    ),
+  );
+  return r == true;
 }
 
 class SessionsScreen extends StatelessWidget {

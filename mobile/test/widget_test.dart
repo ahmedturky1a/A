@@ -30,9 +30,38 @@ void main() {
     expect(Directionality.of(tester.element(find.byKey(const Key('email')))), TextDirection.rtl);
 
     // an empty form is not sent
+    await tester.ensureVisible(find.byKey(const Key('submit')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('submit')));
     await tester.pumpAndSettle();
     expect(state.signedIn, isFalse);
+  });
+
+  test('typed server addresses are tidied up', () {
+    expect(AppState.normalizeServer(' abc-def.trycloudflare.com/ '), 'https://abc-def.trycloudflare.com');
+    expect(AppState.normalizeServer('192.168.1.20:8000'), 'http://192.168.1.20:8000');
+    expect(AppState.normalizeServer('localhost:8000/api/v1/'), 'http://localhost:8000');
+    expect(AppState.normalizeServer('https://x.example.com/api/v1'), 'https://x.example.com');
+    expect(AppState.normalizeServer('HTTP://10.0.2.2:8000'), 'HTTP://10.0.2.2:8000');
+  });
+
+  testWidgets('sign-in page offers continue without an account, the logo, and help when the server is down',
+      (tester) async {
+    final state = await _state({'onboarded': true});
+    await tester.pumpWidget(CreativeStudioApp(state: state, skipRestore: true));
+    await tester.pumpAndSettle();
+    expect(find.byType(AppLogo), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const Key('guest')));
+    expect(find.text(L10n.ar['continue_as_guest']!), findsOneWidget);
+
+    state.serverOk = false;
+    state.notifyListeners();
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('server_down_card')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('fix_connection')));
+    await tester.pumpAndSettle();
+    expect(find.text(L10n.ar['server_title']!), findsOneWidget);
+    expect(find.byKey(const Key('server_address')), findsOneWidget);
   });
 
   testWidgets('switching to English lays the page out left to right', (tester) async {

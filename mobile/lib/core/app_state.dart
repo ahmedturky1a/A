@@ -16,6 +16,27 @@ class AppState extends ChangeNotifier {
 
   static const defaultServer = String.fromEnvironment('CCS_API', defaultValue: 'http://10.0.2.2:8000');
 
+  /// Where the free server publishes its address (a JSON file {"url": ...}); empty when not set at build.
+  static const discoveryUrl = String.fromEnvironment('CCS_DISCOVERY');
+
+  /// The one-tap page that starts the free server (GitHub Codespaces); empty when not set at build.
+  static const freeServerLink = String.fromEnvironment('CCS_SERVER_LINK');
+
+  /// Turns what a person types into a server address: adds the scheme, drops spaces, "/api/v1" and the
+  /// trailing slash. Local and numeric addresses get http://, names get https://.
+  static String normalizeServer(String input) {
+    var s = input.trim().replaceAll(RegExp(r'\s+'), '');
+    if (s.isEmpty) return s;
+    if (!RegExp(r'^[a-zA-Z][a-zA-Z0-9+.-]*://').hasMatch(s)) {
+      final host = s.split('/').first.split(':').first.toLowerCase();
+      final local = host == 'localhost' || RegExp(r'^[0-9.]+$').hasMatch(host) || host.endsWith('.local');
+      s = '${local ? 'http' : 'https'}://$s';
+    }
+    s = s.replaceFirst(RegExp(r'/+$'), '');
+    s = s.replaceFirst(RegExp(r'/api/v1$'), '');
+    return s.replaceFirst(RegExp(r'/+$'), '');
+  }
+
   final SharedPreferences prefs;
   final TokenStore tokens;
   late final ApiClient api;
@@ -28,6 +49,10 @@ class AppState extends ChangeNotifier {
   bool get onboarded => prefs.getBool('onboarded') ?? false;
   String get server => api.baseUrl;
   bool get signedIn => me != null;
+  bool get isGuest => me?['is_guest'] == true;
+
+  /// null until checked; then whether the saved server answered.
+  bool? serverOk;
 
   String t(String key, [Map<String, Object?> args = const {}]) => L10n.get(lang, key, args);
 
@@ -37,9 +62,36 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> setServer(String url) async {
-    api.baseUrl = url.trim();
+    api.baseUrl = normalizeServer(url);
     await prefs.setString('server', api.baseUrl);
+    serverOk = null;
     notifyListeners();
+  }
+
+  /// Checks the saved server; when it doesn't answer, looks for the address the free server published.
+  /// Returns whether a working server is set.
+  Future<bool> checkServer({bool discover = true}) async {
+    var ok = await api.isServer(api.baseUrl);
+    if (!ok && discover) ok = await findPublishedServer();
+    serverOk = ok;
+    notifyListeners();
+    return ok;
+  }
+
+  /// Uses the address that the free server published, if it answers.
+  Future<bool> findPublishedServer() async {
+    if (discoveryUrl.isEmpty) return false;
+    final url = await api.fetchPublishedServer(discoveryUrl);
+    if (url == null || !await api.isServer(url)) return false;
+    await setServer(url);
+    serverOk = true;
+    notifyListeners();
+    return true;
+  }
+
+  Future<void> continueAsGuest() async {
+    await api.guest(lang);
+    await loadMe();
   }
 
   Future<void> finishOnboarding() async {
@@ -49,6 +101,7 @@ class AppState extends ChangeNotifier {
 
   /// True when stored tokens still work.
   Future<bool> restore() async {
+    await checkServer();
     if (await tokens.refresh() == null) return false;
     try {
       await loadMe();

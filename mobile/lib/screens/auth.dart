@@ -1,7 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../core/app_state.dart';
+import '../core/api.dart';
 import '../ui/widgets.dart';
+import 'server_help.dart';
 
 final _emailRe = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
 
@@ -25,7 +27,39 @@ class _LoginScreenState extends State<LoginScreen> {
   final _name = TextEditingController();
   bool _register = false;
   bool _busy = false;
+  bool _guestBusy = false;
   String? _error;
+  bool _networkError = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final app = AppScope.read(context);
+    if (app.serverOk == null) app.checkServer();
+  }
+
+  void _fail(Object e) {
+    if (!mounted) return;
+    setState(() {
+      _error = errorText(context, e);
+      _networkError = e is ApiException && e.isNetwork;
+    });
+    if (_networkError) context.app.checkServer();
+  }
+
+  Future<void> _guest() async {
+    setState(() {
+      _guestBusy = true;
+      _error = null;
+    });
+    try {
+      await context.app.continueAsGuest();
+    } catch (e) {
+      _fail(e);
+    } finally {
+      if (mounted) setState(() => _guestBusy = false);
+    }
+  }
 
   Future<void> _submit() async {
     if (!_form.currentState!.validate()) return;
@@ -42,7 +76,7 @@ class _LoginScreenState extends State<LoginScreen> {
       }
       await app.loadMe();
     } catch (e) {
-      if (mounted) setState(() => _error = errorText(context, e));
+      _fail(e);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -50,12 +84,13 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final serverDown = context.app.serverOk == false;
     return Scaffold(
       appBar: AppBar(actions: [
         IconButton(
           tooltip: context.tr('server_url'),
           icon: const Icon(Icons.dns_outlined),
-          onPressed: () => showServerDialog(context),
+          onPressed: () => openServerHelp(context),
         ),
         TextButton(
           onPressed: () => context.app.setLang(context.app.lang == 'ar' ? 'en' : 'ar'),
@@ -70,11 +105,13 @@ class _LoginScreenState extends State<LoginScreen> {
             child: Form(
               key: _form,
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Icon(Icons.movie_filter, size: 56, color: Theme.of(context).colorScheme.primary),
-                const SizedBox(height: 8),
+                const Center(child: AppLogo(size: 88)),
+                const SizedBox(height: 12),
                 Text(context.tr('app_name'), textAlign: TextAlign.center, style: Theme.of(context).textTheme.headlineSmall),
                 Text(context.tr('tagline'), textAlign: TextAlign.center),
-                const SizedBox(height: 24),
+                const SizedBox(height: 16),
+                if (serverDown) const ServerDownCard(),
+                const SizedBox(height: 8),
                 if (_register)
                   TextFormField(
                     key: const Key('name'),
@@ -103,6 +140,14 @@ class _LoginScreenState extends State<LoginScreen> {
                     padding: const EdgeInsets.only(top: 12),
                     child: Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
                   ),
+                if (_error != null && _networkError && !serverDown)
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: TextButton(
+                      onPressed: () => openServerHelp(context),
+                      child: Text(context.tr('fix_connection')),
+                    ),
+                  ),
                 const SizedBox(height: 20),
                 FilledButton(
                   key: const Key('submit'),
@@ -121,6 +166,26 @@ class _LoginScreenState extends State<LoginScreen> {
                         .push(MaterialPageRoute(builder: (_) => ForgotPasswordScreen(email: _email.text))),
                     child: Text(context.tr('forgot_password')),
                   ),
+                const SizedBox(height: 8),
+                Row(children: [
+                  const Expanded(child: Divider()),
+                  Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: Text(context.tr('or'))),
+                  const Expanded(child: Divider()),
+                ]),
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  key: const Key('guest'),
+                  onPressed: _guestBusy || _busy ? null : _guest,
+                  icon: _guestBusy
+                      ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                      : const Icon(Icons.arrow_forward),
+                  label: Text(context.tr('continue_as_guest')),
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(context.tr('guest_hint'), textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.bodySmall),
+                ),
               ]),
             ),
           ),
@@ -144,7 +209,84 @@ Future<void> showServerDialog(BuildContext context) async {
       ],
     ),
   );
-  if (ok == true) await app.setServer(c.text);
+  if (ok == true) {
+    await app.setServer(c.text);
+    await app.checkServer(discover: false);
+  }
+}
+
+/// Turns a guest account into a normal one (email + password), keeping everything made so far.
+class SaveAccountScreen extends StatefulWidget {
+  const SaveAccountScreen({super.key});
+
+  @override
+  State<SaveAccountScreen> createState() => _SaveAccountScreenState();
+}
+
+class _SaveAccountScreenState extends State<SaveAccountScreen> {
+  final _form = GlobalKey<FormState>();
+  final _name = TextEditingController();
+  final _email = TextEditingController();
+  final _password = TextEditingController();
+  bool _busy = false;
+
+  Future<void> _save() async {
+    if (!_form.currentState!.validate()) return;
+    final app = context.app;
+    setState(() => _busy = true);
+    try {
+      await app.api.post('/auth/guest/upgrade', body: {
+        'email': _email.text.trim(),
+        'password': _password.text,
+        'full_name': _name.text.trim(),
+      });
+      await app.loadMe();
+      if (!mounted) return;
+      toast(context, context.tr('account_saved'));
+      Navigator.pop(context);
+    } catch (e) {
+      if (mounted) toast(context, errorText(context, e));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text(context.tr('save_account'))),
+      body: Form(
+        key: _form,
+        child: ListView(padding: const EdgeInsets.all(24), children: [
+          Text(context.tr('save_account_hint')),
+          const SizedBox(height: 12),
+          TextFormField(controller: _name, decoration: InputDecoration(labelText: context.tr('full_name'))),
+          TextFormField(
+            key: const Key('save_email'),
+            controller: _email,
+            keyboardType: TextInputType.emailAddress,
+            textDirection: TextDirection.ltr,
+            decoration: InputDecoration(labelText: context.tr('email')),
+            validator: (v) => _emailRe.hasMatch((v ?? '').trim()) ? null : context.tr('email'),
+          ),
+          TextFormField(
+            key: const Key('save_password'),
+            controller: _password,
+            obscureText: true,
+            textDirection: TextDirection.ltr,
+            decoration: InputDecoration(labelText: context.tr('password'), helperText: context.tr('password_rule')),
+            validator: (v) => _checkPassword(context, v),
+          ),
+          const SizedBox(height: 20),
+          FilledButton(
+            key: const Key('save_account'),
+            onPressed: _busy ? null : _save,
+            child: Text(context.tr('save')),
+          ),
+        ]),
+      ),
+    );
+  }
 }
 
 /// Forgot password: ask for the link, then set a new password with the code from the email.

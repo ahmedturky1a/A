@@ -12,7 +12,7 @@ from app.core.security import hash_password
 from app.modules.audit_logs.service import record
 from app.modules.authentication import service
 from app.modules.authentication.models import UserSession
-from app.modules.authentication.schemas import (ForgotIn, LoginIn, RefreshIn, RegisterIn, ResetIn, SessionOut,
+from app.modules.authentication.schemas import (ForgotIn, GuestIn, GuestUpgradeIn, LoginIn, RefreshIn, RegisterIn, ResetIn, SessionOut,
                                                 TokenIn, TokenOut)
 from app.modules.notifications.service import queue_email
 from app.modules.tenants.deps import get_current_user
@@ -28,6 +28,24 @@ def register(body: RegisterIn, request: Request, db: Session = Depends(get_db)):
     record(db, None, "auth.register", "user", user.id, {}, request, user_id=user.id)
     db.commit()
     return tokens
+
+
+@router.post("/guest", response_model=TokenOut, status_code=201, dependencies=[Depends(auth_rate_limit)])
+def guest(request: Request, body: GuestIn | None = None, db: Session = Depends(get_db)):
+    user = service.create_guest(db, (body or GuestIn()).locale)
+    tokens = service.start_session(db, user, request.headers.get("user-agent", ""), client_ip(request))
+    record(db, None, "auth.guest", "user", user.id, {}, request, user_id=user.id)
+    db.commit()
+    return tokens
+
+
+@router.post("/guest/upgrade", status_code=204, dependencies=[Depends(auth_rate_limit)])
+def guest_upgrade(body: GuestUpgradeIn, request: Request, user: User = Depends(get_current_user),
+                  db: Session = Depends(get_db)):
+    user = db.merge(user)
+    service.upgrade_guest(db, user, body)
+    record(db, None, "auth.guest_upgrade", "user", user.id, {}, request, user_id=user.id)
+    db.commit()
 
 
 @router.post("/login", response_model=TokenOut, dependencies=[Depends(auth_rate_limit)])

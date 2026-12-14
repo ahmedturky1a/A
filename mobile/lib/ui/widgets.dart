@@ -180,3 +180,14 @@ class SectionTitle extends StatelessWidget {
         child: Text(text, style: Theme.of(context).textTheme.titleMedium),
       );
 }
+
+/// The app's mark (see tool/make_logo.py).
+class AppLogo extends StatelessWidget {
+  const AppLogo({super.key, this.size = 88});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Image.asset('assets/branding/logo.png',
+      width: size, height: size, filterQuality: FilterQuality.medium, semanticLabel: context.tr('app_name'));
+}

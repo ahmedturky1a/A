@@ -11,7 +11,7 @@ from app.core.errors import AppError, Conflict, Unauthorized
 from app.core.security import (create_access_token, hash_password, hash_token, new_opaque_token,
                                verify_password)
 from app.modules.authentication.models import OneTimeToken, UserSession
-from app.modules.authentication.schemas import RegisterIn, TokenOut
+from app.modules.authentication.schemas import GuestUpgradeIn, RegisterIn, TokenOut
 from app.modules.notifications.service import queue_email
 from app.modules.organizations.service import create_org
 from app.modules.users.models import User
@@ -47,6 +47,38 @@ def register(db: Session, body: RegisterIn) -> User:
     db.flush()
     create_org(db, name=body.org_name or (body.full_name or email.split("@")[0]), kind=body.org_kind,
                owner_id=user.id)
+    raw = issue_one_time_token(db, user, "verify_email", hours=48)
+    url = f"{get_settings().public_base_url}/verify-email?token={raw}"
+    queue_email(db, to=email, subject="Confirm your email", body=f"Confirm your Claude Creative Studio email: {url}")
+    return user
+
+
+GUEST_EMAIL_DOMAIN = "guest.ccs.local"
+
+
+def create_guest(db: Session, locale: str = "ar") -> User:
+    """A ready-to-use account with no email or password, for "continue without an account"."""
+    tag = new_opaque_token()[:16].lower()
+    user = User(email=f"guest-{tag}@{GUEST_EMAIL_DOMAIN}", password_hash=hash_password(new_opaque_token()),
+                full_name="", locale=locale, is_guest=True)
+    db.add(user)
+    db.flush()
+    create_org(db, name="ضيف" if locale == "ar" else "Guest", kind="individual", owner_id=user.id)
+    return user
+
+
+def upgrade_guest(db: Session, user: User, body: GuestUpgradeIn) -> User:
+    if not user.is_guest:
+        raise Conflict("This account already has an email and password", code="not_guest")
+    email = body.email.lower()
+    if db.scalar(select(User).where(User.email == email, User.id != user.id)):
+        raise Conflict("An account with this email already exists", code="email_taken")
+    user.email = email
+    user.password_hash = hash_password(body.password)
+    if body.full_name:
+        user.full_name = body.full_name
+    user.is_guest = False
+    user.email_verified = False
     raw = issue_one_time_token(db, user, "verify_email", hours=48)
     url = f"{get_settings().public_base_url}/verify-email?token={raw}"
     queue_email(db, to=email, subject="Confirm your email", body=f"Confirm your Claude Creative Studio email: {url}")

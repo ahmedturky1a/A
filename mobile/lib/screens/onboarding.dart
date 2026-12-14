@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../core/app_state.dart';
+import '../ui/widgets.dart';
 
 class SplashScreen extends StatelessWidget {
   const SplashScreen({super.key});
@@ -9,7 +10,7 @@ class SplashScreen extends StatelessWidget {
   Widget build(BuildContext context) => Scaffold(
         body: Center(
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Icon(Icons.movie_filter, size: 72, color: Theme.of(context).colorScheme.primary),
+            const AppLogo(size: 104),
             const SizedBox(height: 16),
             Text(context.tr('app_name'), style: Theme.of(context).textTheme.headlineSmall),
             const SizedBox(height: 24),

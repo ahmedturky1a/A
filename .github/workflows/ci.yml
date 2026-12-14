@@ -89,7 +89,9 @@ jobs:
         run: |
           flutter pub get
           flutter build apk --release --build-number=${{ github.run_number }} \
-            --dart-define=CCS_API=${{ vars.CCS_API || 'http://10.0.2.2:8000' }}
+            --dart-define=CCS_API=${{ vars.CCS_API || 'http://10.0.2.2:8000' }} \
+            "--dart-define=CCS_DISCOVERY=https://api.github.com/repos/${{ github.repository }}/contents/server.json?ref=ccs-server" \
+            "--dart-define=CCS_SERVER_LINK=https://codespaces.new/${{ github.repository }}/tree/${{ github.ref_name }}?quickstart=1"
           cp build/app/outputs/flutter-apk/app-release.apk ../creative-studio.apk
       - name: check the APK (network permission, signature)
         run: |

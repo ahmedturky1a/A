@@ -69,6 +69,41 @@ class ApiClient {
     await tokens.save(t['access_token'], t['refresh_token']);
   }
 
+  /// "Continue without an account": the server makes a guest account and signs it in.
+  Future<void> guest(String locale) async {
+    final t = await _call('POST', '/auth/guest', body: {'locale': locale}, auth: false);
+    await tokens.save(t['access_token'], t['refresh_token']);
+  }
+
+  /// True when [base] answers /health like this app's server does.
+  Future<bool> isServer(String base, {Duration timeout = const Duration(seconds: 8)}) async {
+    try {
+      final b = base.endsWith('/') ? base.substring(0, base.length - 1) : base;
+      final r = await _http.get(Uri.parse('$b/health')).timeout(timeout);
+      if (r.statusCode != 200) return false;
+      final j = jsonDecode(utf8.decode(r.bodyBytes));
+      return j is Map && j['status'] == 'ok';
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Reads the address that the free server publishes when it starts (see .devcontainer/start.sh).
+  Future<String?> fetchPublishedServer(String discoveryUrl) async {
+    try {
+      final r = await _http.get(Uri.parse(discoveryUrl), headers: {
+        'Accept': 'application/vnd.github.raw+json',
+        'Cache-Control': 'no-cache',
+      }).timeout(const Duration(seconds: 10));
+      if (r.statusCode != 200) return null;
+      final j = jsonDecode(utf8.decode(r.bodyBytes));
+      final url = j is Map ? j['url'] : null;
+      return url is String && url.startsWith('https://') ? url : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<void> logout({bool everywhere = false}) async {
     try {
       await _call('POST', everywhere ? '/auth/logout-all' : '/auth/logout', retryAuth: false);

@@ -114,11 +114,20 @@ The server address can also be changed in the app (sign-in page and Settings). T
 on the phone. CI builds the release APK, installs and opens it on an Android emulator, runs
 `integration_test/app_test.dart` there against a real server, and publishes the APK as a GitHub release. Set the
 repository secrets `CCS_KEYSTORE_B64`, `CCS_KEYSTORE_PASSWORD`, `CCS_KEY_ALIAS` and `CCS_KEY_PASSWORD` to sign it
-with your own key; otherwise it is signed with a debug key. The APK built this way opens on the emulator address
-`http://10.0.2.2:8000`, so on a real phone enter your server's address first (the server button at the top of the sign-in page).
+with your own key; otherwise it is signed with a debug key. On a phone, the APK built this way finds the free
+server below by itself; any other server's address goes in the server button at the top of the sign-in page.
+
+**Continue without an account:** the sign-in page has a guest button (`POST /api/v1/auth/guest`). A guest can be
+saved later with an email and password from Settings (`POST /api/v1/auth/guest/upgrade`), keeping its projects.
 
 ### Running the server for free
 
+- **One tap, no setup (GitHub Codespaces):** in the app, Server connection > "Start the free server" opens
+  `https://codespaces.new/<owner>/<repo>/tree/<branch>?quickstart=1`. The codespace (`.devcontainer/`) installs the
+  server, Piper voices and FFmpeg, starts the server, gives it a public address through a Cloudflare quick tunnel
+  (no account), and writes that address to `server.json` on the branch `ccs-server`, where the app reads it
+  ("Find my server"). Free within GitHub's monthly Codespaces allowance; it stops after 30 minutes without use and
+  the address changes on each start. Anyone who has the address can make a guest account on it.
 - **Your own computer:** `docker compose up`, phone on the same Wi-Fi, server address `http://<LAN IP>:8000`, and set
   `CCS_S3_PUBLIC_ENDPOINT_URL=http://<LAN IP>:9000`.
 - **Oracle Cloud Always Free:** an Arm VM with 2 OCPUs and 12 GB of memory (Oracle's current limit) runs the whole

@@ -1,0 +1,13 @@
+{
+  "name": "Claude Creative Studio server",
+  "image": "mcr.microsoft.com/devcontainers/python:3.13",
+  "hostRequirements": { "cpus": 2 },
+  "postCreateCommand": "bash .devcontainer/setup.sh",
+  "postStartCommand": "bash .devcontainer/start.sh",
+  "postAttachCommand": "cat /tmp/ccs/banner.txt 2>/dev/null || true",
+  "forwardPorts": [8000],
+  "portsAttributes": { "8000": { "label": "Creative Studio API", "onAutoForward": "silent" } },
+  "customizations": {
+    "codespaces": { "openFiles": [".devcontainer/README.md"] }
+  }
+}

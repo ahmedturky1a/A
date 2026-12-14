@@ -27,6 +27,19 @@ Future<void> _pumpUntil(WidgetTester t, Finder f, {int seconds = 60}) async {
   fail('not found on screen: $f');
 }
 
+Future<void> _tapVisible(WidgetTester t, Finder f, {bool settle = true}) async {
+  await t.ensureVisible(f);
+  await t.pumpAndSettle();
+  await t.tap(f);
+  if (settle) await t.pumpAndSettle();
+}
+
+Future<void> _wait(WidgetTester t, [int quarterSeconds = 12]) async {
+  for (var i = 0; i < quarterSeconds; i++) {
+    await t.pump(const Duration(milliseconds: 250));
+  }
+}
+
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
@@ -45,13 +58,12 @@ void main() {
 
     await t.tap(find.text(L10n.ar['skip']!));
     await t.pumpAndSettle();
-    await t.tap(find.text(L10n.ar['no_account']!));
-    await t.pumpAndSettle();
+    await _tapVisible(t, find.text(L10n.ar['no_account']!));
     final email = 'device${DateTime.now().millisecondsSinceEpoch}@example.com';
     await t.enterText(find.byKey(const Key('name')), 'تجربة الجهاز');
     await t.enterText(find.byKey(const Key('email')), email);
     await t.enterText(find.byKey(const Key('password')), 'Passw0rd-123');
-    await t.tap(find.byKey(const Key('submit')));
+    await _tapVisible(t, find.byKey(const Key('submit')), settle: false);
 
     // the dashboard's title is the user's name, and its figures come from the server
     await _pumpUntil(t, find.text('تجربة الجهاز'));
@@ -97,4 +109,51 @@ void main() {
     }
     expect(t.takeException(), isNull, reason: 'project page');
   }, timeout: const Timeout(Duration(minutes: 15)));
+
+  testWidgets('with a wrong server address: fix it from the help page, continue as a guest, then save the account',
+      (t) async {
+    if (!Platform.isAndroid) {
+      t.view.physicalSize = const Size(360, 640);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+    }
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.clear();
+    await prefs.setBool('onboarded', true);
+    await prefs.setString('server', 'http://127.0.0.1:9');
+    final state = AppState(prefs: prefs, tokens: Platform.isAndroid ? null : MemoryTokenStore());
+    await state.tokens.clear();
+    await t.pumpWidget(CreativeStudioApp(state: state));
+
+    // the page says the server is not connected and leads to the help page
+    await _pumpUntil(t, find.byKey(const Key('server_down_card')));
+    await _tapVisible(t, find.byKey(const Key('fix_connection')));
+    expect(find.text(L10n.ar['server_title']!), findsOneWidget);
+    await t.enterText(find.byKey(const Key('server_address')), ' ${AppState.defaultServer}/api/v1/ ');
+    await _tapVisible(t, find.byKey(const Key('save_server')), settle: false);
+    await _pumpUntil(t, find.text(L10n.ar['server_ok']!));
+    expect(state.server, AppState.defaultServer);
+    expect(state.serverOk, isTrue);
+    Navigator.of(t.element(find.byKey(const Key('server_address')))).pop();
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('server_down_card')), findsNothing);
+
+    // continue without an account
+    await _tapVisible(t, find.byKey(const Key('guest')), settle: false);
+    await _pumpUntil(t, find.text(L10n.ar['credits']!));
+    expect(state.signedIn && state.isGuest, isTrue);
+
+    // Settings offers to save the guest account; saving keeps the same account
+    await t.tap(find.byIcon(Icons.settings_outlined));
+    await _wait(t);
+    await _tapVisible(t, find.byKey(const Key('guest_account')));
+    final email = 'guest${DateTime.now().millisecondsSinceEpoch}@example.com';
+    await t.enterText(find.byKey(const Key('save_email')), email);
+    await t.enterText(find.byKey(const Key('save_password')), 'Passw0rd-123');
+    await _tapVisible(t, find.byKey(const Key('save_account')), settle: false);
+    await _pumpUntil(t, find.text(email));
+    expect(state.isGuest, isFalse);
+    expect(t.takeException(), isNull);
+  }, timeout: const Timeout(Duration(minutes: 5)));
 }

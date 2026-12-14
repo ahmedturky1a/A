@@ -12,6 +12,7 @@ class UserOut(BaseModel):
     full_name: str
     locale: str
     email_verified: bool
+    is_guest: bool = False
     created_at: datetime
 
 
