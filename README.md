@@ -115,7 +115,7 @@ on the phone. CI builds the release APK, installs and opens it on an Android emu
 `integration_test/app_test.dart` there against a real server, and publishes the APK as a GitHub release. Set the
 repository secrets `CCS_KEYSTORE_B64`, `CCS_KEYSTORE_PASSWORD`, `CCS_KEY_ALIAS` and `CCS_KEY_PASSWORD` to sign it
 with your own key; otherwise it is signed with a debug key. The APK built this way opens on the emulator address
-`http://10.0.2.2:8000`, so on a real phone enter your server's address first (globe button on the sign-in page).
+`http://10.0.2.2:8000`, so on a real phone enter your server's address first (the server button at the top of the sign-in page).
 
 ### Running the server for free
 
