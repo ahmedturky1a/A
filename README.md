@@ -114,15 +114,17 @@ The server address can also be changed in the app (sign-in page and Settings). T
 on the phone. CI builds the release APK, installs and opens it on an Android emulator, runs
 `integration_test/app_test.dart` there against a real server, and publishes the APK as a GitHub release. Set the
 repository secrets `CCS_KEYSTORE_B64`, `CCS_KEYSTORE_PASSWORD`, `CCS_KEY_ALIAS` and `CCS_KEY_PASSWORD` to sign it
-with your own key; otherwise it is signed with a debug key.
+with your own key; otherwise it is signed with a debug key. The APK built this way opens on the emulator address
+`http://10.0.2.2:8000`, so on a real phone enter your server's address first (globe button on the sign-in page).
 
 ### Running the server for free
 
 - **Your own computer:** `docker compose up`, phone on the same Wi-Fi, server address `http://<LAN IP>:8000`, and set
   `CCS_S3_PUBLIC_ENDPOINT_URL=http://<LAN IP>:9000`.
 - **Oracle Cloud Always Free:** an Arm VM with 2 OCPUs and 12 GB of memory (Oracle's current limit) runs the whole
-  Docker stack. Open ports 8000 and 9000. Oracle may reclaim a VM that stays almost idle for 7 days. Screens: splash,
-onboarding, sign-in / sign-up / forgot password / email confirmation, dashboard (credits, cost, minutes,
+  Docker stack. Open ports 8000 and 9000. Oracle may reclaim a VM that stays almost idle for 7 days.
+
+Screens: splash, onboarding, sign-in / sign-up / forgot password / email confirmation, dashboard (credits, cost, minutes,
 storage, projects in progress and completed, recent projects, shortcuts), new project (10 types,
 Automatic or Professional), creative workspace (request, attachments with resumable upload, duration,
 aspect, quality, fps, language, style, cost tier, credit limit, voice-over, subtitles, music, platforms,
