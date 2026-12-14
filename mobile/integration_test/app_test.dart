@@ -152,8 +152,16 @@ void main() {
     await t.enterText(find.byKey(const Key('save_email')), email);
     await t.enterText(find.byKey(const Key('save_password')), 'Passw0rd-123');
     await _tapVisible(t, find.byKey(const Key('save_account')), settle: false);
-    await _pumpUntil(t, find.text(email));
+    // the save page closes and Settings shows the saved account instead of the guest row
+    for (var i = 0; i < 240 && (state.isGuest || find.byKey(const Key('save_email')).evaluate().isNotEmpty); i++) {
+      await t.pump(const Duration(milliseconds: 250));
+    }
     expect(state.isGuest, isFalse);
+    await _wait(t);
+    expect(find.byKey(const Key('guest_account')), findsNothing);
+    expect(find.text(email), findsWidgets);
     expect(t.takeException(), isNull);
+    FocusManager.instance.primaryFocus?.unfocus();
+    await t.pumpAndSettle();
   }, timeout: const Timeout(Duration(minutes: 5)));
 }
