@@ -1,6 +1,10 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../local/local_backend.dart';
+import '../local/media_tools.dart';
+import '../local/speech.dart';
 import 'api.dart';
 import 'l10n.dart';
 import 'token_store.dart';
@@ -8,11 +12,24 @@ import 'uploader.dart';
 
 /// App-wide state: language, server address, the signed-in user and the API client.
 class AppState extends ChangeNotifier {
-  AppState({required this.prefs, TokenStore? tokens, ApiClient? api})
+  AppState({required this.prefs, TokenStore? tokens, ApiClient? api, LocalBackend? local})
       : tokens = tokens ?? SecureTokenStore() {
     this.api = api ??
         ApiClient(baseUrl: prefs.getString('server') ?? defaultServer, tokens: this.tokens, onSignedOut: _signedOut);
+    this.api.local = local ??
+        LocalBackend(
+          root: getApplicationSupportDirectory,
+          tools: DeviceMediaTools(),
+          speech: DeviceSpeech(),
+          lang: () => lang,
+        );
+    this.api.useLocal = isLocal;
   }
+
+  /// 'local' (the default): everything runs on the phone. 'server': an optional server of the user's own.
+  String get mode => prefs.getString('mode') ?? 'local';
+  bool get isLocal => mode != 'server';
+  LocalBackend get local => api.local!;
 
   static const defaultServer = String.fromEnvironment('CCS_API', defaultValue: 'http://10.0.2.2:8000');
 
@@ -99,8 +116,29 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Switches between working on the phone and using a server. On the phone there is no sign-in.
+  Future<void> setMode(String m) async {
+    await prefs.setString('mode', m);
+    api.useLocal = isLocal;
+    me = isLocal ? local.profile(prefs.getString('local_name') ?? '') : null;
+    notifyListeners();
+  }
+
+  /// The name shown on the phone-only profile.
+  Future<void> setLocalName(String name) async {
+    await prefs.setString('local_name', name.trim());
+    if (isLocal) me = local.profile(name.trim());
+    notifyListeners();
+  }
+
   /// True when stored tokens still work.
   Future<bool> restore() async {
+    if (isLocal) {
+      await local.ready();
+      me = local.profile(prefs.getString('local_name') ?? '');
+      notifyListeners();
+      return true;
+    }
     await checkServer();
     if (await tokens.refresh() == null) return false;
     try {
@@ -117,6 +155,7 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> signOut({bool everywhere = false}) async {
+    if (isLocal) return;
     await api.logout(everywhere: everywhere);
     me = null;
     notifyListeners();

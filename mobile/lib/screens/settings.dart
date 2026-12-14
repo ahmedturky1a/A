@@ -17,7 +17,16 @@ class SettingsScreen extends StatelessWidget {
       appBar: AppBar(title: Text(context.tr('nav_settings'))),
       body: ListView(children: [
         SectionTitle(context.tr('account')),
-        if (app.isGuest)
+        if (app.isLocal)
+          ListTile(
+            key: const Key('local_profile'),
+            leading: const Icon(Icons.smartphone),
+            title: Text((me['full_name'] as String?)?.isNotEmpty == true ? me['full_name'] : context.tr('on_this_phone')),
+            subtitle: Text(context.tr('local_profile_hint')),
+            trailing: const Icon(Icons.edit_outlined),
+            onTap: () => _editName(context),
+          )
+        else if (app.isGuest)
           ListTile(
             key: const Key('guest_account'),
             leading: const Icon(Icons.person_add_alt_1_outlined),
@@ -32,7 +41,7 @@ class SettingsScreen extends StatelessWidget {
             title: Text((me['full_name'] as String?)?.isNotEmpty == true ? me['full_name'] : (me['email'] ?? '')),
             subtitle: Text(me['email'] ?? '', textDirection: TextDirection.ltr),
           ),
-        if (me['email_verified'] == false && !app.isGuest)
+        if (!app.isLocal && me['email_verified'] == false && !app.isGuest)
           ListTile(
             leading: const Icon(Icons.mark_email_unread_outlined),
             title: Text(context.tr('unverified')),
@@ -52,9 +61,13 @@ class SettingsScreen extends StatelessWidget {
           ),
         ),
         ListTile(
-          leading: const Icon(Icons.dns_outlined),
-          title: Text(context.tr('server_url')),
-          subtitle: Text(app.server, textDirection: TextDirection.ltr),
+          key: const Key('work_where'),
+          leading: Icon(app.isLocal ? Icons.smartphone : Icons.dns_outlined),
+          title: Text(context.tr('work_where')),
+          subtitle: app.isLocal
+              ? Text(context.tr('mode_phone'))
+              : Text(app.server, textDirection: TextDirection.ltr),
+          trailing: const Icon(Icons.chevron_right),
           onTap: () => openServerHelp(context),
         ),
         ListTile(
@@ -69,6 +82,7 @@ class SettingsScreen extends StatelessWidget {
           trailing: const Icon(Icons.chevron_right),
           onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ProvidersScreen())),
         ),
+        if (!app.isLocal) ...[
         ListTile(
           leading: const Icon(Icons.devices),
           title: Text(context.tr('sessions')),
@@ -92,9 +106,27 @@ class SettingsScreen extends StatelessWidget {
             await app.signOut(everywhere: true);
           },
         ),
+        ],
       ]),
     );
   }
+}
+
+Future<void> _editName(BuildContext context) async {
+  final app = context.app;
+  final c = TextEditingController(text: app.me?['full_name'] ?? '');
+  final name = await showDialog<String>(
+    context: context,
+    builder: (d) => AlertDialog(
+      title: Text(context.tr('your_name')),
+      content: TextField(key: const Key('local_name'), controller: c, autofocus: true),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(d), child: Text(context.tr('cancel'))),
+        TextButton(onPressed: () => Navigator.pop(d, c.text), child: Text(context.tr('save'))),
+      ],
+    ),
+  );
+  if (name != null) await app.setLocalName(name);
 }
 
 /// A guest account can't be opened again after signing out, so say so first.

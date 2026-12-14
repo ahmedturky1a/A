@@ -45,6 +45,12 @@ dependencies:
     sdk: flutter
   cross_file: ^0.3.5+5
   url_launcher: ^6.3.3
+  ffmpeg_kit_flutter_new_min_gpl: ^3.0.0
+  flutter_tts: ^4.2.5
+  path_provider: ^2.1.6
+  video_player: ^2.14.1
+  gal: ^3.0.1
+  share_plus: ^13.3.1
 
 dev_dependencies:
   flutter_test:

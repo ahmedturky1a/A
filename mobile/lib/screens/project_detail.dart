@@ -6,6 +6,7 @@ import '../core/format.dart';
 import '../ui/widgets.dart';
 import 'rendering.dart';
 import 'workspace.dart';
+import 'player.dart';
 
 List<Map<String, dynamic>> _maps(Object? l) =>
     List<Map<String, dynamic>>.from((l as List? ?? []).map((e) => Map<String, dynamic>.from(e as Map)));
@@ -375,19 +376,22 @@ class _DeliverablesTab extends StatelessWidget {
             if (m['duration_seconds'] != null) duration(m['duration_seconds'] as num),
             bytes(m['size_bytes'] as num),
           ].join(' · ')),
-          trailing: IconButton(
-            tooltip: context.tr('download'),
-            icon: const Icon(Icons.link),
-            onPressed: () async {
-              try {
-                final r = await context.app.api.get('/media/${m['id']}/download-url');
-                await Clipboard.setData(ClipboardData(text: r['url'] as String));
-                if (context.mounted) toast(context, context.tr('link_copied'));
-              } catch (e) {
-                if (context.mounted) toast(context, errorText(context, e));
-              }
-            },
-          ),
+          onTap: context.app.isLocal ? () => openPlayer(context, m) : null,
+          trailing: context.app.isLocal
+              ? LocalVideoActions(item: m)
+              : IconButton(
+                  tooltip: context.tr('download'),
+                  icon: const Icon(Icons.link),
+                  onPressed: () async {
+                    try {
+                      final r = await context.app.api.get('/media/${m['id']}/download-url');
+                      await Clipboard.setData(ClipboardData(text: r['url'] as String));
+                      if (context.mounted) toast(context, context.tr('link_copied'));
+                    } catch (e) {
+                      if (context.mounted) toast(context, errorText(context, e));
+                    }
+                  },
+                ),
         ),
     ]);
   }

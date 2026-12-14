@@ -18,8 +18,26 @@ void main() {
     expect(L10n.en.keys.toSet().difference(L10n.ar.keys.toSet()), isEmpty);
   });
 
-  testWidgets('first launch shows onboarding, then the Arabic sign-in page right to left', (tester) async {
+  testWidgets('first launch shows onboarding, then goes straight into the app on the phone, with no sign-in',
+      (tester) async {
     final state = await _state({});
+    expect(state.isLocal, isTrue);
+    expect(state.api.useLocal, isTrue);
+    await tester.pumpWidget(CreativeStudioApp(state: state, skipRestore: true));
+    await tester.pumpAndSettle();
+    expect(find.text(L10n.ar['onb1_title']!), findsOneWidget);
+    // restore() gives the phone-only profile without asking anything
+    state.me = state.local.profile('');
+    await tester.tap(find.text(L10n.ar['skip']!));
+    await tester.pump();
+    expect(find.byKey(const Key('email')), findsNothing);
+    expect(find.text(L10n.ar['login']!), findsNothing);
+    expect(state.signedIn, isTrue);
+  });
+
+  testWidgets('with a server chosen: the Arabic sign-in page right to left, and a button back to the phone',
+      (tester) async {
+    final state = await _state({'mode': 'server'});
     await tester.pumpWidget(CreativeStudioApp(state: state, skipRestore: true));
     await tester.pumpAndSettle();
     expect(find.text(L10n.ar['onb1_title']!), findsOneWidget);
@@ -35,6 +53,13 @@ void main() {
     await tester.tap(find.byKey(const Key('submit')));
     await tester.pumpAndSettle();
     expect(state.signedIn, isFalse);
+
+    // one tap leaves the server and works on the phone
+    await tester.ensureVisible(find.byKey(const Key('use_phone')));
+    await tester.tap(find.byKey(const Key('use_phone')));
+    await tester.pump();
+    expect(state.isLocal, isTrue);
+    expect(state.signedIn, isTrue);
   });
 
   test('typed server addresses are tidied up', () {
@@ -47,7 +72,7 @@ void main() {
 
   testWidgets('sign-in page offers continue without an account, the logo, and help when the server is down',
       (tester) async {
-    final state = await _state({'onboarded': true});
+    final state = await _state({'onboarded': true, 'mode': 'server'});
     await tester.pumpWidget(CreativeStudioApp(state: state, skipRestore: true));
     await tester.pumpAndSettle();
     expect(find.byType(AppLogo), findsOneWidget);
@@ -60,12 +85,18 @@ void main() {
     expect(find.byKey(const Key('server_down_card')), findsOneWidget);
     await tester.tap(find.byKey(const Key('fix_connection')));
     await tester.pumpAndSettle();
-    expect(find.text(L10n.ar['server_title']!), findsOneWidget);
+    expect(find.byKey(const Key('mode_switch')), findsOneWidget);
     expect(find.byKey(const Key('server_address')), findsOneWidget);
+    // the help page can switch the app to the phone
+    await tester.tap(find.text(L10n.ar['mode_phone']!));
+    await tester.pump();
+    expect(state.isLocal, isTrue);
+    expect(find.byKey(const Key('server_address')), findsNothing);
+    expect(find.text(L10n.ar['phone_explain']!), findsOneWidget);
   });
 
   testWidgets('switching to English lays the page out left to right', (tester) async {
-    final state = await _state({'onboarded': true, 'lang': 'en'});
+    final state = await _state({'onboarded': true, 'lang': 'en', 'mode': 'server'});
     await tester.pumpWidget(CreativeStudioApp(state: state, skipRestore: true));
     await tester.pumpAndSettle();
     expect(find.text('Sign in'), findsWidgets);

@@ -30,6 +30,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
         with: {channel: stable, flutter-version: 3.50.3}
+      # the on-phone video engine is tested with the computer's ffmpeg standing in for the phone's
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - run: flutter pub get
       - run: flutter analyze
       - run: flutter test
@@ -99,6 +101,9 @@ jobs:
           $BT/aapt2 dump permissions creative-studio.apk | tee /tmp/perms.txt
           grep -q "android.permission.INTERNET" /tmp/perms.txt
           $BT/apksigner verify --print-certs creative-studio.apk | head -3
+          # FFmpeg for the phone's processors (phones and the emulator)
+          unzip -l creative-studio.apk | grep -E "lib/(arm64-v8a|armeabi-v7a|x86_64)/libffmpegkit" | tee /tmp/ffmpeg.txt
+          test "$(grep -c libffmpegkit.so /tmp/ffmpeg.txt)" -ge 3
           ls -l creative-studio.apk
       - uses: actions/upload-artifact@v4
         with: {name: creative-studio-apk, path: creative-studio.apk}

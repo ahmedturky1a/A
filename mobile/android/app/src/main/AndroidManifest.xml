@@ -1,6 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- the app talks to your own server; http is allowed so a server on your Wi-Fi or a test box works -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- saving a finished video to the gallery on Android 9 and older -->
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29"/>
     <application
         android:label="Creative Studio"
         android:usesCleartextTraffic="true"
@@ -43,6 +45,10 @@
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>
+        </intent>
+        <!-- The phone's own text-to-speech engine, for voice-over made on the phone. -->
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE"/>
         </intent>
         <!-- Opening the "run the free server" page in the browser. -->
         <intent>

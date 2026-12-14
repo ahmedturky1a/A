@@ -109,6 +109,22 @@ flutter test                                               # unit and widget tes
 CCS_TEST_API=http://127.0.0.1:8000 CCS_TEST_MEDIA=/path/clip.mp4 flutter test test/live_server_test.dart
 ```
 
+**On the phone, no server (the default).** The app carries its own small server (`mobile/lib/local/`) that
+answers the same API paths the screens use, so nothing has to be running anywhere and no account is needed:
+
+- projects, settings, versions and jobs are kept in one JSON file in the app's own folder;
+- picked videos and pictures are copied into that folder and read with FFprobe;
+- the plan is written by rules on the phone (the same rules the server falls back to without Claude);
+- narration is spoken by the phone's own text-to-speech voices (when the language's voice is installed);
+- titles, captions and backgrounds are drawn by Flutter, so Arabic is joined and right to left;
+- FFmpeg on the phone (ffmpeg-kit) cuts and scales the clips, lays the text over them, adds the voice and a
+  generated music bed, and checks the finished MP4 (length, size, audio);
+- the finished video plays in the app and can be saved to the gallery or shared.
+
+What needs the internet or a server, and so is not done on the phone: AI-generated video and pictures, plans
+written by Claude, ElevenLabs voices, and 4K output (the phone makes 1080p). A server can still be used: Settings >
+Where the app works > Server (advanced).
+
 The server address can also be changed in the app (sign-in page and Settings). The release build allows plain
 `http`, so a server on your Wi-Fi works: run the backend on your computer and enter `http://<computer's LAN IP>:8000`
 on the phone. CI builds the release APK, installs and opens it on an Android emulator, runs

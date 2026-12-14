@@ -43,8 +43,34 @@ class _ServerHelpScreenState extends State<ServerHelpScreen> {
     final hasFree = AppState.freeServerLink.isNotEmpty;
     final hasFind = AppState.discoveryUrl.isNotEmpty;
     return Scaffold(
-      appBar: AppBar(title: Text(context.tr('server_title'))),
+      appBar: AppBar(title: Text(context.tr('work_where'))),
       body: ListView(padding: const EdgeInsets.all(16), children: [
+        SegmentedButton<String>(
+          key: const Key('mode_switch'),
+          segments: [
+            ButtonSegment(value: 'local', icon: const Icon(Icons.smartphone), label: Text(context.tr('mode_phone'))),
+            ButtonSegment(value: 'server', icon: const Icon(Icons.dns_outlined), label: Text(context.tr('mode_server'))),
+          ],
+          selected: {app.isLocal ? 'local' : 'server'},
+          onSelectionChanged: (s) async {
+            await app.setMode(s.first);
+            if (s.first == 'server' && app.serverOk == null) await app.checkServer();
+          },
+        ),
+        const SizedBox(height: 16),
+        if (app.isLocal) ...[
+          Text(context.tr('phone_explain')),
+          const SizedBox(height: 12),
+          Text(context.tr('keep_open_note'), style: Theme.of(context).textTheme.bodySmall),
+        ] else ..._serverSection(context, app, scheme, ok, hasFree, hasFind),
+      ]),
+    );
+  }
+
+  List<Widget> _serverSection(BuildContext context, AppState app, ColorScheme scheme, bool? ok, bool hasFree, bool hasFind) {
+    return [
+        Text(context.tr('server_advanced_note'), style: Theme.of(context).textTheme.bodySmall),
+        const SizedBox(height: 8),
         Card(
           key: const Key('server_status'),
           child: ListTile(
@@ -121,8 +147,7 @@ class _ServerHelpScreenState extends State<ServerHelpScreen> {
                   }, okKey: 'server_ok', failKey: 'server_down'),
           child: Text(context.tr('save_and_test')),
         ),
-      ]),
-    );
+    ];
   }
 }
 
@@ -149,14 +174,18 @@ class ServerDownCard extends StatelessWidget {
           ]),
           const SizedBox(height: 4),
           Text(context.tr('server_down_hint'), style: TextStyle(color: scheme.onErrorContainer)),
-          Align(
-            alignment: AlignmentDirectional.centerEnd,
-            child: TextButton(
+          Wrap(alignment: WrapAlignment.end, children: [
+            TextButton(
               key: const Key('fix_connection'),
               onPressed: () => openServerHelp(context),
               child: Text(context.tr('fix_connection')),
             ),
-          ),
+            TextButton(
+              key: const Key('use_phone_card'),
+              onPressed: () => context.app.setMode('local'),
+              child: Text(context.tr('use_phone')),
+            ),
+          ]),
         ]),
       ),
     );

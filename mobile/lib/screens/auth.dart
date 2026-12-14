@@ -35,7 +35,7 @@ class _LoginScreenState extends State<LoginScreen> {
   void initState() {
     super.initState();
     final app = AppScope.read(context);
-    if (app.serverOk == null) app.checkServer();
+    if (!app.isLocal && app.serverOk == null) app.checkServer();
   }
 
   void _fail(Object e) {
@@ -110,6 +110,16 @@ class _LoginScreenState extends State<LoginScreen> {
                 Text(context.tr('app_name'), textAlign: TextAlign.center, style: Theme.of(context).textTheme.headlineSmall),
                 Text(context.tr('tagline'), textAlign: TextAlign.center),
                 const SizedBox(height: 16),
+                FilledButton.icon(
+                  key: const Key('use_phone'),
+                  onPressed: () => context.app.setMode('local'),
+                  icon: const Icon(Icons.smartphone),
+                  label: Text(context.tr('use_phone')),
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(top: 4, bottom: 12),
+                  child: Text(context.tr('use_phone_hint'), textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodySmall),
+                ),
                 if (serverDown) const ServerDownCard(),
                 const SizedBox(height: 8),
                 if (_register)

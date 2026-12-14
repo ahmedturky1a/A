@@ -18,7 +18,10 @@ android {
         applicationId = "com.claudecreative.ccs_mobile"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
-        minSdk = flutter.minSdkVersion
+        // FFmpeg on the phone (ffmpeg-kit) needs Android 7.0 or newer
+        minSdk = maxOf(24, flutter.minSdkVersion)
+        // phones (64- and 32-bit ARM) and the x86_64 emulator; leaving out 32-bit x86 keeps the APK smaller
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
         targetSdk = flutter.targetSdkVersion
         // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION
         // is added automatically by Flutter. (https://developer.android.com/studio/build/configure-apk-splits#configure-APK-versions)

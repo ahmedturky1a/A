@@ -34,6 +34,10 @@ class Uploader {
   }
 
   Future<Map<String, dynamic>> upload(UploadSource src, {String? kind, String? projectId, Progress? onProgress}) async {
+    if (api.useLocal && api.local != null) {
+      final m = await api.local!.importFile(src, kind: kind, projectId: projectId, onProgress: onProgress);
+      return Map<String, dynamic>.from(m);
+    }
     onProgress?.call(0, 'checksum');
     final digest = await sha256Of(src);
     final prefs = await SharedPreferences.getInstance();

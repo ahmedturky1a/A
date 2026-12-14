@@ -4,6 +4,7 @@ import 'dart:math';
 
 import 'package:http/http.dart' as http;
 
+import '../local/local_backend.dart';
 import 'token_store.dart';
 
 /// An error returned by the API in its standard shape: {"error": {code, message, details, request_id}}.
@@ -39,6 +40,10 @@ class ApiClient {
   final void Function()? onSignedOut;
   Future<bool>? _refreshing;
   String? orgId;
+
+  /// The server inside the app. When [useLocal] is true every call goes to it and nothing leaves the phone.
+  LocalBackend? local;
+  bool useLocal = false;
 
   Uri uri(String path, [Map<String, dynamic>? query]) {
     final base = baseUrl.endsWith('/') ? baseUrl.substring(0, baseUrl.length - 1) : baseUrl;
@@ -129,6 +134,11 @@ class ApiClient {
 
   Future<dynamic> _call(String method, String path,
       {Map<String, dynamic>? query, Object? body, String? idempotencyKey, bool auth = true, bool retryAuth = true}) async {
+    if (useLocal && local != null) {
+      final r = await local!.handle(method, path, query: query, body: body);
+      // a copy, as a server would send, so a screen can't change the stored data by accident
+      return r == null ? null : jsonDecode(jsonEncode(r));
+    }
     final headers = <String, String>{'Accept': 'application/json'};
     if (body != null) headers['Content-Type'] = 'application/json';
     if (idempotencyKey != null) headers['Idempotency-Key'] = idempotencyKey;
