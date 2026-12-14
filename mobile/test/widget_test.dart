@@ -2,6 +2,7 @@ import 'package:ccs_mobile/core/app_state.dart';
 import 'package:ccs_mobile/core/l10n.dart';
 import 'package:ccs_mobile/core/token_store.dart';
 import 'package:ccs_mobile/main.dart';
+import 'package:ccs_mobile/ui/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -41,4 +42,31 @@ void main() {
     expect(find.text('Sign in'), findsWidgets);
     expect(Directionality.of(tester.element(find.byKey(const Key('email')))), TextDirection.ltr);
   });
+
+  for (final textScale in [1.0, 1.3]) {
+    testWidgets('dashboard tiles fit a small phone in Arabic (text size x$textScale)', (tester) async {
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(MaterialApp(
+        home: MediaQuery(
+          data: MediaQueryData(size: const Size(320, 640), textScaler: TextScaler.linear(textScale)),
+          child: Directionality(
+            textDirection: TextDirection.rtl,
+            child: Scaffold(
+              body: ListView(children: [
+                StatGrid(children: [
+                  for (final l in ['الرصيد', 'المستخدم آخر 30 يوم', 'الكلفة آخر 30 يوم', 'دقائق الإنتاج'])
+                    StatTile(icon: Icons.toll, label: l, value: '1234567.89'),
+                ]),
+              ]),
+            ),
+          ),
+        ),
+      ));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.byType(StatTile), findsNWidgets(4));
+    });
+  }
 }

@@ -3,6 +3,8 @@
 ///   flutter test integration_test --dart-define=CCS_API=http://10.0.2.2:8000
 /// It signs up through the screens, reads the dashboard from the server, then produces a video and downloads
 /// it on the device, which proves the release manifest lets the app reach the network over plain http.
+/// It then opens every tab, so a layout that does not fit the phone's screen fails the test.
+/// Off a device (flutter test -d flutter-tester) it runs on a 360x640 screen with the tokens kept in memory.
 library;
 
 import 'dart:io';
@@ -10,6 +12,7 @@ import 'dart:io';
 import 'package:ccs_mobile/core/api.dart';
 import 'package:ccs_mobile/core/app_state.dart';
 import 'package:ccs_mobile/core/l10n.dart';
+import 'package:ccs_mobile/core/token_store.dart';
 import 'package:ccs_mobile/main.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
@@ -28,9 +31,14 @@ void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
   testWidgets('sign up on the device, see the dashboard, produce and download a video', (t) async {
+    if (!Platform.isAndroid) {
+      t.view.physicalSize = const Size(360, 640);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+    }
     final prefs = await SharedPreferences.getInstance();
     await prefs.clear();
-    final state = AppState(prefs: prefs);
+    final state = AppState(prefs: prefs, tokens: Platform.isAndroid ? null : MemoryTokenStore());
     await state.tokens.clear();
     await t.pumpWidget(CreativeStudioApp(state: state));
     await _pumpUntil(t, find.text(L10n.ar['skip']!));
@@ -71,5 +79,22 @@ void main() {
     final bytes = await res.fold<int>(0, (n, c) => n + c.length);
     expect(res.statusCode, 200);
     expect(bytes, greaterThan(10000));
+
+    // every tab, with the finished project in it, fits the phone's screen
+    for (final icon in [Icons.folder_outlined, Icons.perm_media_outlined, Icons.movie_creation_outlined,
+        Icons.settings_outlined, Icons.space_dashboard_outlined]) {
+      await t.tap(find.byIcon(icon));
+      for (var i = 0; i < 12; i++) {
+        await t.pump(const Duration(milliseconds: 250));
+      }
+      expect(t.takeException(), isNull, reason: 'tab $icon');
+    }
+    await t.tap(find.byIcon(Icons.folder_outlined));
+    await _pumpUntil(t, find.text('من الجهاز'));
+    await t.tap(find.text('من الجهاز'));
+    for (var i = 0; i < 12; i++) {
+      await t.pump(const Duration(milliseconds: 250));
+    }
+    expect(t.takeException(), isNull, reason: 'project page');
   }, timeout: const Timeout(Duration(minutes: 15)));
 }

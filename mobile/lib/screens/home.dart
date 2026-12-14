@@ -60,6 +60,7 @@ class DashboardScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: Text(name == null || name.isEmpty ? context.tr('dashboard') : name)),
       floatingActionButton: FloatingActionButton.extended(
+        heroTag: 'fab_home',
         onPressed: () => openCreateProject(context),
         icon: const Icon(Icons.add),
         label: Text(context.tr('new_project')),
@@ -73,12 +74,7 @@ class DashboardScreen extends StatelessWidget {
           final recent = List<Map<String, dynamic>>.from(
               (d['recent_projects'] as List).map((e) => Map<String, dynamic>.from(e)));
           return ListView(padding: const EdgeInsets.only(bottom: 96), children: [
-            GridView.count(
-              crossAxisCount: 2,
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              padding: const EdgeInsets.all(12),
-              childAspectRatio: 1.7,
+            StatGrid(
               children: [
                 StatTile(icon: Icons.toll, label: context.tr('credits'), value: '${credits['balance']}'),
                 StatTile(icon: Icons.trending_down, label: context.tr('used_30d'), value: '${credits['used_30d']}'),

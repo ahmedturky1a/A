@@ -14,6 +14,7 @@ class ProjectsScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: Text(context.tr('nav_projects'))),
       floatingActionButton: FloatingActionButton(
+        heroTag: 'fab_projects',
         tooltip: context.tr('new_project'),
         onPressed: () => openCreateProject(context),
         child: const Icon(Icons.add),

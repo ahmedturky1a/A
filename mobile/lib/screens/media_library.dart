@@ -45,6 +45,7 @@ class _MediaLibraryScreenState extends State<MediaLibraryScreen> {
     return Scaffold(
       appBar: AppBar(title: Text(context.tr('nav_media'))),
       floatingActionButton: FloatingActionButton(
+        heroTag: 'fab_media',
         tooltip: context.tr('upload_media'),
         onPressed: _upload,
         child: const Icon(Icons.upload),

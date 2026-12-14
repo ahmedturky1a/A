@@ -101,16 +101,44 @@ class StatTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final tt = Theme.of(context).textTheme;
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          if (icon != null) Icon(icon, color: cs.primary),
-          const SizedBox(height: 6),
-          Text(value, style: Theme.of(context).textTheme.titleLarge),
-          Text(label, style: Theme.of(context).textTheme.bodySmall),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        child: Row(children: [
+          if (icon != null) ...[Icon(icon, color: cs.primary), const SizedBox(width: 10)],
+          Expanded(
+            child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              // long numbers shrink to fit instead of spilling out of the card
+              FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text(value, style: tt.titleLarge, maxLines: 1)),
+              Text(label, style: tt.bodySmall, maxLines: 1, overflow: TextOverflow.ellipsis),
+            ]),
+          ),
         ]),
       ),
+    );
+  }
+}
+
+/// Two columns of [StatTile]s whose height follows the text size, so nothing overflows on a small phone.
+class StatGrid extends StatelessWidget {
+  const StatGrid({super.key, required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final scale = MediaQuery.textScalerOf(context).scale(1);
+    return GridView(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      padding: const EdgeInsets.all(12),
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: 2, mainAxisExtent: 28 + 52 * scale, crossAxisSpacing: 4, mainAxisSpacing: 4),
+      children: children,
     );
   }
 }
