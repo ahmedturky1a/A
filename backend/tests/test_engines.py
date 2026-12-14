@@ -17,8 +17,10 @@ def test_skills_and_agents_are_consistent():
     assert len(AGENTS) == 25 and validate_registry() == []
 
 
-def test_router_picks_configured_providers_and_respects_budget(env):
+def test_router_picks_configured_providers_and_respects_budget(env, monkeypatch):
     from app.core.errors import AppError
+    from app.modules.providers import motion_renderers
+    monkeypatch.setattr(motion_renderers, "find_chrome", lambda: None)   # same result with or without Chrome on the machine
     from app.modules.model_router.router_engine import candidates
     t = ProviderTask(capability="video.text_to_video", prompt="x", duration=5, width=1280, height=720, fps=30)
     c = candidates(t, "economy")
@@ -85,6 +87,7 @@ def test_motion_renderer_adapters(env, tmp_path, monkeypatch):
                         language="ar", out_dir=str(tmp_path),
                         inputs={"lines": [{"text": "عيادة الابتسامة", "style": "title"}],
                                 "colors": {"background": "#0F172A", "accent": "#F59E0B"}})
+    monkeypatch.setattr(M._NodeRenderer, "node_ok", lambda self: True)   # the runner is faked, so npm install is not needed
     for cls in (M.HyperFramesProvider, M.RemotionProvider):
         prov = cls()
         fake = FakeRunner()

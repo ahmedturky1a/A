@@ -135,7 +135,7 @@ def stage_validation(ctx: StageContext) -> dict:
         cands = router_engine.candidates(ProviderTask(capability="speech.tts", text="x", language=s.language), s.tier)
         if not cands:
             warnings.append(f"No connected voice provider speaks '{s.language}'; the video will use on-screen text "
-                            "instead of a voice-over. Connect ElevenLabs to add one.")
+                            "instead of a voice-over. Install the free Piper voice (see README) or connect ElevenLabs to add one.")
     if p.project_type == "medical" and not s.medical_disclaimer:
         warnings.append("Medical project without a disclaimer: QA will flag it.")
     brand = _brand(ctx)
@@ -256,7 +256,7 @@ def stage_assets(ctx: StageContext) -> dict:
                 if e.code != "no_provider":
                     raise
                 voice_note = (f"No connected voice provider speaks '{s.language}', so the narration is shown as "
-                              "subtitles. Connect ElevenLabs for a voice-over.")
+                              "subtitles. Install the free Piper voice (see README) or connect ElevenLabs for a voice-over.")
                 ctx.log(voice_note, level="warn")
                 voice = []
                 break

@@ -40,8 +40,13 @@ def test_full_production(user, media_files):
     assert [s["status"] for s in job["stages"]] == ["succeeded"] * 13
     res = job["result"]
     assert {e["preset"] for e in res["exports"]} == {"youtube_1080p", "whatsapp"}
-    # Arabic voice needs ElevenLabs: the job says so and shows the narration as subtitles instead
-    assert res["warnings"] and "ElevenLabs" in res["warnings"][0]
+    from app.modules.providers.free_local import PiperSpeechProvider
+    if PiperSpeechProvider().is_configured():
+        # the free Arabic voice (Piper) reads the narration, so nothing is missing
+        assert not any("ElevenLabs" in w for w in res["warnings"])
+    else:
+        # no voice engine at all: the job says so and shows the narration as subtitles instead
+        assert res["warnings"] and "ElevenLabs" in res["warnings"][0]
 
     dl = user.get(f"/projects/{p['id']}/deliverables").json()
     assert {d["meta"]["preset"] for d in dl} == {"youtube_1080p", "whatsapp"}
